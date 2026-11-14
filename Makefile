@@ -114,7 +114,22 @@ check-vendor: ## Assert vendored artifacts exist and match PLATFORM
 		echo "       Re-run 'make vendor PLATFORM=$(PLATFORM)'."; \
 		exit 1; \
 	fi
-	@echo ">> vendor OK: $(VENDOR_REL) matches $(PLATFORM) ($(WHEEL_ARCH)/$(DEB_ARCH))"
+	@# Presence is not enough: vendor/ is not tracked, so it survives a pin
+	@# bump on any persistent host (the EC2 deploy keeps it between runs).
+	@# Every name==version in requirements.txt must have its own wheel, or
+	@# the offline image build fails later with "no matching distribution".
+	@missing=""; \
+	for pin in $$(grep -E '^[A-Za-z0-9_.-]+==' requirements.txt | sed 's/[[:space:];].*//'); do \
+		name=$$(echo "$${pin%%==*}" | tr 'A-Z' 'a-z' | sed 's/[-_.][-_.]*/_/g'); \
+		ver=$${pin##*==}; \
+		ls -1 $(VENDOR_DIR) | tr 'A-Z' 'a-z' | grep -q "^$${name}-$${ver}-" || missing="$$missing $$pin"; \
+	done; \
+	if [ -n "$$missing" ]; then \
+		echo "ERROR: $(VENDOR_REL) is stale - no wheel for:$$missing"; \
+		echo "       Re-run 'make vendor PLATFORM=$(PLATFORM)'."; \
+		exit 1; \
+	fi
+	@echo ">> vendor OK: $(VENDOR_REL) matches $(PLATFORM) ($(WHEEL_ARCH)/$(DEB_ARCH)) and requirements.txt"
 
 web: ## Build the investigation console (frontend/dist) on the host
 	npm --prefix frontend ci --no-audit --no-fund
