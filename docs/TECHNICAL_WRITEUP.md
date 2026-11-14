@@ -58,7 +58,7 @@ The platform delivers six core architectural innovations:
 1. **17-Stage Deterministic Forensic Pipeline:** Orchestrates the analytical progression from multi-format parsing (CSV, JSON, XML) to Merkle audit export without external dependencies.
 2. **Calibrated 31-Feature Supervised Risk Engine:** Extracts 31 temporal and topological features strictly as-of event timestamp $t$, feeding a frozen tree-ensemble classifier with Platt scaling calibration.
 3. **Unsupervised Outlier & Structural Heuristic Engine:** Deploys Median Absolute Deviation (MAD) robust Z-scoring alongside heuristic detectors for peeling chains and equal-output CoinJoin mixers.
-4. **Multimodal Blockchain $\leftrightarrow$ Network Correlation:** Evaluates peer-to-peer transaction broadcast announcements across diverse geographical observer nodes, using exact binomial hypothesis testing ($p = 1.1 \times 10^{-19}$) to identify propagation anomalies while strictly enforcing that network relays do not imply private key ownership.
+4. **Multimodal Blockchain $\leftrightarrow$ Network Correlation:** Evaluates peer-to-peer transaction broadcast announcements across diverse geographical observer nodes, using an exact binomial test of whether money-flow hops were first seen from the same relay peer more often than chance (exercised on a synthetic network fixture only) while strictly enforcing that network relays do not imply private key ownership.
 5. **Interactive Graph & Golden Path Traversal:** Reconstructs bipartite transaction-address relationships, resolves multi-input co-spend entities via disjoint-set Union-Find, and computes multi-hop money-flow shortest paths between targets.
 6. **Institutional Investigation Governance & Cryptographic Provenance:** Enforces role-based access control (`ADMIN`, `INVESTIGATOR`, `REVIEWER`), mandatory two-person sign-off, an append-only audit ledger, and domain-separated Merkle inclusion proofs.
 
@@ -152,7 +152,7 @@ flowchart TD
         direction TB
         S3 --> S4["Stage 4: Blockchain Ledger Analysis<br/><b>Produces: BlockchainGraph</b>"]
         S3 --> S5["Stage 5: P2P Network Telemetry Analysis<br/><b>Produces: NetworkTelemetry</b>"]
-        S4 & S5 --> S6["Stage 6: Cross-Layer Correlation Engine<br/><b>Produces: CorrelationResult (p = 1.1e-19)</b>"]
+        S4 & S5 --> S6["Stage 6: Cross-Layer Correlation Engine<br/><b>Produces: CorrelationResult</b>"]
     end
 
     subgraph P3 ["Phase 3: Graph Topology & Entity Resolution"]
@@ -307,7 +307,7 @@ flowchart TD
     subgraph STATS ["Multimodal Correlation Engine"]
         direction TB
         TIMES["Observer Arrival Dispersion<br/>(Delta-t Variance & ASN Spread)"]
-        BINOM["Exact Binomial Test<br/>(P2P Timing vs Chance: p = 1.1e-19)"]
+        BINOM["Exact Binomial Test<br/>(Relay-Peer Hop Coherence vs Chance)"]
         TIMES --> BINOM
     end
 
@@ -328,7 +328,7 @@ A major requirement of NTRO Problem Statement 26146 is the incorporation of P2P 
 ### 7.2. Propagation Timing & Multimodal Correlation
 - **Diffusion Latency Modeling:** Measures the delay between initial transaction creation and subsequent announcements across observer nodes.
 - **Vantage Diversity:** Evaluates observer geographic spread and Autonomous System Numbers (ASNs) to distinguish localized relays from global broadcasts.
-- **Binomial Statistical Test:** Compares transaction broadcast timing against random arrival expectations. On benchmark scenarios, the correlation engine demonstrates statistical significance against chance with $p = 1.1 \times 10^{-19}$.
+- **Binomial Statistical Test:** For each hop pair (t2 spends an output of t1), tests whether both were first seen from the same relay peer more often than the capture's own chance rate allows. The $p = 1.1 \times 10^{-19}$ shown in the walkthrough (18 of 18 hops) comes from a synthetic fixture built to contain that pattern: it demonstrates the mechanism, not performance on real Bitcoin traffic.
 
 ### 7.3. Strict Evidentiary Safeguards (Cannot-Link Boundary)
 ObsidianChain enforces a strict operational and legal principle:
@@ -454,9 +454,9 @@ ObsidianChain strictly adheres to a **Time-Ordered Evaluation Protocol (Protocol
 | Metric | Production Holdout (t42–49) | 12-Fold Temporal CV | Operational Interpretation |
 | :--- | :---: | :---: | :--- |
 | **Normalized Average Precision (nAP)** | **0.5475** | **0.808** (worst 0.477) | Primary ranking quality metric under extreme class imbalance. |
-| **Precision@100 (P@100)** | **100.0%** | **97.0%** | **100% precision** on the top 100 prioritized alerts; zero false positives in immediate triage queue. |
+| **Precision@100 (P@100), pooled** | **100.0%** | **97.0%** | Pooled over t42–49. Per timestep it ranges from 2% (t45) to 100%; see §10.3. |
 | **Precision** | **81.1%** | **78.4%** | Accuracy of alerts flagged in the top operational severity band. |
-| **Recall** | **25.8%** | **31.2%** | Conservative trade-off prioritizing high-precision triage over noisy blanket coverage. |
+| **Recall (threshold 0.50)** | **25.8%** | **31.2%** | Threshold-dependent. At 0.15, holdout recall is 62.0% at 45.7% precision (`research/benchmark/threshold_analysis/RESULT.md`). |
 | **F1 Score** | **39.1%** | **44.6%** | Harmonic mean reflecting high-precision operational posture. |
 | **Expected Calibration Error (ECE)** | **0.0096** | **0.025** | Excellent calibration; predicted probabilities match empirical risk within 1%. |
 | **ROC-AUC** | **0.946** | **0.958** | Overall discriminatory separation between illicit and licit addresses. |
@@ -490,17 +490,15 @@ The codebase enforces rigorous software engineering discipline verified through 
 
 ```
 ========================= FULL AUTOMATED TEST AUDIT =========================
-  Backend Test Suite (pytest):
-    • Total Discovered:             2,038 tests
-    • Passed Natively:              2,034 tests
-    • Skipped (Container-Only):         4 tests (test_offline.py physical air-gap)
-    • Execution Time:               92.41s
+  Backend Test Suite (pytest), 2026-11-14:
+    • Total Collected:              2,053 tests
+    • CI selection (clean checkout): 1,805 tests -> 1,677 passed, 128 skipped, 0 failed
+    • Require locally generated artifacts:  248 tests (marker: requires_local_artifacts)
   Frontend Test Suite (vitest):
     • Test Suites Passed:               6 / 6
     • Tests Passed:                   114 / 114
-    • Execution Time:                1.79s
   ─────────────────────────────────────────────────────────────────────────
-  Total Automated Tests:            2,152 tests (2,148 passed, 4 container-only)
+  Total Automated Tests:            2,167 tests (2,053 backend + 114 frontend)
   Model Registry Integrity:         7 registered versions verified (SHA-256 match)
   Documentation Synchronization:    test_docs_in_sync.py PASSED (0 broken links)
 =============================================================================

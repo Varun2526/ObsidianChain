@@ -28,8 +28,8 @@ ObsidianChain is an offline, air-gapped forensic intelligence workbench built fo
 
 | PS Required Deliverable | ObsidianChain Implementation | Evidence & Verification |
 | :--- | :--- | :--- |
-| **1. Workable complete offline solution for Linux platform** | Multi-stage Docker container supporting Linux AMD64 & ARM64; 100% air-gapped runtime with zero outbound network calls, local assets, and embedded offline DB-IP Lite database (~9.7 MB runtime footprint). | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)<br>`Dockerfile`<br>`tests/test_offline.py` |
-| **2. Working prototype (code repo) with ingestion, correlation, and AI/ML model** | Full modular Python/FastAPI engine and React console: deterministic parsers, cross-layer statistical correlation engine ($p = 1.1 \times 10^{-19}$), and 31-feature calibrated LightGBM model. | [`src/obsidianchain/`](src/obsidianchain/)<br>2,148 Passing Automated Tests |
+| **1. Workable complete offline solution for Linux platform** | Multi-stage Docker container supporting Linux AMD64 & ARM64; 100% air-gapped runtime with zero outbound network calls, local assets, and a vendored DB-IP Country Lite table (4.5 MB, country only) inside a ~9.7 MB `deploy-data/` runtime package. | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)<br>`Dockerfile`<br>`tests/test_offline.py` |
+| **2. Working prototype (code repo) with ingestion, correlation, and AI/ML model** | Full modular Python/FastAPI engine and React console: deterministic parsers, cross-layer statistical correlation engine (exact binomial test of relay-peer coherence along money-flow hops; demonstrated on a synthetic network fixture, see §11), and 31-feature calibrated LightGBM model. | [`src/obsidianchain/`](src/obsidianchain/)<br>2,053 backend + 114 frontend automated tests (§9) |
 | **3. Short technical write-up: approach, model choice, and explainability method** | Authoritative 14-section technical report detailing methodology, LightGBM classifier selection, Platt scaling calibration, and local TreeSHAP mathematical explanations. | [`docs/TECHNICAL_WRITEUP.md`](docs/TECHNICAL_WRITEUP.md)<br>[`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) |
 | **4. Dashboard / visualization showing flagged entities and evidence for each flag** | Institutional React single-page console featuring Cytoscape interactive graph canvas, golden path money-flow traversal, ranked alert queue with confidence scores, and segregated evidence panels. | [`docs/screenshots/`](docs/screenshots/)<br>[Walkthrough Video](docs/demo/obsidianchain_walkthrough.mp4) |
 | **5. Ingest & parse bulk metadata (CSV / JSON / XML)** | Multi-format ingestion engine validating canonical fields (`timestamp`, `src_ip`, `dst_ip`, `src_port`, `dst_port`, `txid`, `input_addresses[]`, `output_addresses[]`, `input_amounts[]`, `output_amounts[]`, `fee`, `script_type`, `geo_country`/`asn`). | [`src/obsidianchain/io/`](src/obsidianchain/io/)<br>[`docs/DATA_AND_INGESTION.md`](docs/DATA_AND_INGESTION.md) |
@@ -47,8 +47,8 @@ ObsidianChain provides an integrated institutional workbench engineered for end-
 - **31-Feature Production Risk Model:** Evaluates temporal transaction dynamics, address history, graph centrality, structural patterns, address roles, and upstream flow metrics strictly as-of event timestamp $t$.
 - **Graph & Transaction Relationship Analysis:** Bipartite graph modeling resolving multi-input co-spend entities via disjoint-set Union-Find and detecting change addresses.
 - **Multi-Hop Money-Flow / Path Analysis:** Golden path traversal tracing the shortest and highest-capacity transmission routes between flagged entities across intermediate peeling hops.
-- **P2P Network Intelligence & Telemetry:** Ingests P2P inventory announcements across observer nodes, resolving Autonomous System Numbers (ASNs) and GeoIP locations via an embedded offline database.
-- **Multimodal Blockchain / Network Correlation:** Cross-layer statistical correlation engine testing transaction broadcast timing against random arrival chance ($p = 1.1 \times 10^{-19}$).
+- **P2P Network Intelligence & Telemetry:** Ingests P2P inventory announcements across observer nodes. Countries resolve offline from a vendored DB-IP Country Lite table; ASNs are taken from the capture as supplied and classified (private-use vs. globally assigned). No ASN-ownership, VPN, hosting or Tor-exit database is bundled.
+- **Multimodal Blockchain / Network Correlation:** Cross-layer statistical engine testing whether consecutive on-chain hops were first announced by the same relay peer more often than chance (exact binomial test, chance rate estimated from the capture itself). Exercised so far only on synthetic network data — see §11.
 - **Traceable Evidence & TreeSHAP Explanations:** Exact local feature attributions quantifying directional risk contributions ($\pm \Delta$) partitioned across six segregated evidence classes.
 - **Institutional Casework Governance & RBAC:** Role-based access control (`ADMIN`, `INVESTIGATOR`, `REVIEWER`) enforcing mandatory two-person sign-off and separation of duties.
 - **Tamper-Evident Merkle Audit Trail:** SQLite WAL-mode append-only ledger stamped with domain-separated SHA-256 Merkle root inclusion proofs.
@@ -68,7 +68,7 @@ flowchart TD
         RAW["<b>Bulk Input Ingestion</b><br/>CSV / JSON / XML Formats"]
         PARSE["<b>Parser & Fingerprint</b><br/>SHA-256 Dataset Digest"]
         VAL["<b>Validation & Deduplication</b><br/>Zero Imputation / Canonical Schema"]
-        GEO["<b>Offline GeoIP / ASN</b><br/>Local DB-IP Lite Resolution"]
+        GEO["<b>Offline GeoIP</b><br/>DB-IP Country Lite + ASN Classification"]
         RAW --> PARSE --> VAL --> GEO
     end
 
@@ -78,7 +78,7 @@ flowchart TD
             direction LR
             CHAIN["<b>Blockchain Ledger Graph</b><br/>Degrees, Fees, Volumes"]
             NET["<b>P2P Network Telemetry</b><br/>Gossip Diffusion Latency"]
-            CORR["<b>Cross-Layer Correlation</b><br/>Exact Binomial Test (p = 1.1e-19)"]
+            CORR["<b>Cross-Layer Correlation</b><br/>Exact Binomial Hop-Coherence Test"]
             CHAIN & NET --> CORR
         end
 
@@ -165,7 +165,7 @@ flowchart TD
         subgraph G_HEUR ["Forensic Intelligence Layer"]
             direction LR
             ENG_STRUCT["<b>Structural Pattern Scanners</b><br/>Peel Chains & Equal-Output Mixers"]
-            ENG_CORR["<b>Cross-Layer Correlator</b><br/>Binomial Arrival Test (p = 1.1e-19)"]
+            ENG_CORR["<b>Cross-Layer Correlator</b><br/>Binomial Relay-Coherence Test"]
         end
     end
 
@@ -213,7 +213,7 @@ flowchart TD
 
 ### Network Intelligence
 - **P2P Gossip Propagation:** Models diffusion delay across geographical observer vantage points.
-- **Statistical Correlation:** Exact binomial hypothesis test verifying whether broadcast timing correlates with on-chain inclusion ($p = 1.1 \times 10^{-19}$).
+- **Statistical Correlation:** Exact binomial test of whether money-flow hops (t2 spends an output of t1) were first seen from the same relay peer more often than the capture's own chance rate allows. The walkthrough's $p = 1.1 \times 10^{-19}$ (18 of 18 hops) comes from a synthetic fixture built to contain that pattern: it shows the mechanism works end to end, not that it holds on real Bitcoin traffic.
 - **Evidentiary Safeguard:** Enforces the strict legal boundary that **observing an IP address relaying a transaction does NOT imply ownership of the private key or wallet**.
 
 ### Evidence & Explainability
@@ -224,7 +224,7 @@ flowchart TD
 ### Institutional Investigation
 - **Three Strict Roles:** `ADMIN` (user and registry management), `INVESTIGATOR` (ingestion, triage, and drafting), and `REVIEWER` (independent audit and sign-off).
 - **Two-Person Approval:** Mandatory separation of duties prevents an investigator from approving their own casework.
-- **19-Step Casework Lifecycle:** State-machine enforcement from `DRAFT` to `CLOSED` and `ARCHIVED`.
+- **19-Step Investigative Workflow:** The end-to-end analyst journey ([`docs/SYSTEM_WORKFLOW.md`](docs/SYSTEM_WORKFLOW.md) §3), backed by a server-enforced 10-state case state machine (`DRAFT` → `VALIDATING` → `ANALYZING` → `ACTIVE` → `SUBMITTED` → `IN_REVIEW` → `APPROVED` / `RETURNED` → `CLOSED` → `ARCHIVED`).
 
 ### Auditability & Cryptographic Integrity
 - **Append-Only Ledger:** SQLite WAL-mode audit table recording every user action, timestamp, and entity modification.
@@ -254,7 +254,7 @@ Real-time directed graph visualization and multi-hop money-flow path traversal t
 ![Money-Flow Path Traversal](docs/screenshots/path.png)
 
 ### 5. P2P Network Telemetry & Multimodal Correlation
-Peer broadcast distribution across Autonomous Systems (ASNs), propagation timing variance, and cross-layer correlation ($p = 1.1 \times 10^{-19}$):
+Peer broadcast distribution across Autonomous Systems (ASNs), propagation timing variance, and the cross-layer correlation panel (shown on the synthetic demo network; see §11):
 ![P2P Network Telemetry](docs/screenshots/network.png)
 ![Multimodal Correlation Panel](docs/screenshots/correlation.png)
 
@@ -278,15 +278,20 @@ Performance was evaluated using our **Time-Ordered Evaluation Protocol (Protocol
 | Metric | Production Holdout (t42–49) | 12-Fold Temporal CV | Target Threshold | Status |
 | :--- | :---: | :---: | :---: | :---: |
 | **Normalized Average Precision (nAP)** | **0.5475** | **0.808** (worst 0.477) | $\ge 0.450$ | **PASSED** |
-| **Precision@100 (P@100)** | **100.0%** | **97.0%** | $\ge 80.0\%$ | **PASSED** |
-| **Precision (Top Severity Band)** | **81.1%** | **78.4%** | $\ge 75.0\%$ | **PASSED** |
-| **Recall** | **25.8%** | **31.2%** | Conservative Triage | **EXPECTED** |
-| **F1 Score** | **39.1%** | **44.6%** | High-Precision Balance | **EXPECTED** |
+| **Precision@100 (P@100), pooled** | **100.0%** | **97.0%** | $\ge 80.0\%$ | **PASSED** |
+| **P@100, worst single timestep** | **2.0%** (t45) | **76.0%** | — | **KNOWN RISK** |
+| **Precision (threshold 0.50)** | **81.1%** | **78.4%** | $\ge 75.0\%$ | **PASSED** |
+| **Recall (threshold 0.50)** | **25.8%** | **31.2%** | — | **LOW** |
+| **F1 Score (threshold 0.50)** | **39.1%** | **44.6%** | — | **LOW** |
 | **Expected Calibration Error (ECE)** | **0.0096** | **0.025** | $\le 0.050$ | **PASSED** |
 | **ROC-AUC** | **0.946** | **0.958** | $\ge 0.900$ | **PASSED** |
 
 > [!NOTE]
-> **Methodological Discipline:** Raw classification accuracy is deliberately omitted because extreme class imbalance (<1% illicit activity) renders overall accuracy statistically uninformative. In institutional triage, **Precision@100 (100%)** is the primary operational metric: every single entity in the top 100 prioritized queue is a true positive.
+> **How to read these numbers:** Units are addresses (holdout: 54,335 addresses first seen in t42–49, 2,518 illicit, prevalence 4.6%). Raw accuracy is omitted because class imbalance makes it uninformative.
+>
+> **Pooled vs. per-window.** P@100 = 100% is measured on the eight holdout timesteps pooled together. Scored one timestep at a time, the model is strong in four windows (P@100 0.98–1.00 at t42, t44, t46, t49), middling in one (t48, 0.44) and collapses in three (t43 0.18, t45 0.02, t47 0.28). The cause is concept drift that input monitoring does not detect, so deployment depends on the delayed-label review loop in [`docs/archive/runbook.md`](docs/archive/runbook.md). This risk is recorded in the model registry alongside the champion assignment.
+>
+> **Recall is a threshold choice.** At the default 0.50 threshold the model flags 800 addresses and finds 25.8% of illicit ones. Thresholds were frozen on a separate t2–25 validation set before the holdout was read; on the holdout, the 0.15 operating point raises recall to 62.0% at 45.7% precision (3,417 flagged). Ranking metrics (nAP, P@k) do not depend on the threshold. Details: [`research/benchmark/threshold_analysis/RESULT.md`](research/benchmark/threshold_analysis/RESULT.md).
 
 *Deep-dive research references:*
 - Model Architecture & Training: [`docs/ML_PIPELINE.md`](docs/ML_PIPELINE.md)
@@ -300,7 +305,7 @@ Performance was evaluated using our **Time-Ordered Evaluation Protocol (Protocol
 Reviewers can inspect the complete working product through the full demonstration video:
 
 - **[Watch 5-Minute Walkthrough Video](docs/demo/obsidianchain_walkthrough.mp4)**  
-  *Format: 5:01, 1440x900, 30 fps.* Recorded on the live containerized deployment from a clean database. Demonstrates the complete casework flow: investigator triage, 17-stage analytical pipeline execution, P2P network correlation panel ($p = 1.1 \times 10^{-19}$), golden path traversal, reviewer sign-off, and admin Merkle audit export.
+  *Format: 5:01, 1440x900, 30 fps.* Recorded on the live containerized deployment from a clean database. Demonstrates the complete casework flow: investigator triage, 17-stage analytical pipeline execution, P2P network correlation panel (on the synthetic demo network), golden path traversal, reviewer sign-off, and admin Merkle audit export.
 
 ---
 
@@ -310,17 +315,15 @@ ObsidianChain is backed by extensive automated verification across every layer o
 
 ```
 ========================= FULL AUTOMATED TEST AUDIT =========================
-  Backend Test Suite (pytest):
-    • Total Discovered:             2,038 tests
-    • Passed Natively:              2,034 tests
-    • Skipped (Container-Only):         4 tests (test_offline.py physical air-gap)
-    • Execution Time:               92.41s
+  Backend Test Suite (pytest), 2026-11-14:
+    • Total Collected:              2,053 tests
+    • CI selection (clean checkout): 1,805 tests -> 1,677 passed, 128 skipped, 0 failed
+    • Require locally generated artifacts:  248 tests (marker: requires_local_artifacts)
   Frontend Test Suite (vitest):
     • Test Suites Passed:               6 / 6
     • Tests Passed:                   114 / 114
-    • Execution Time:                1.79s
   ─────────────────────────────────────────────────────────────────────────
-  Total Automated Tests:            2,152 tests (2,148 passed, 4 container-only)
+  Total Automated Tests:            2,167 tests (2,053 backend + 114 frontend)
   Model Registry Integrity:         7 registered versions verified (SHA-256 match)
   Documentation Synchronization:    test_docs_in_sync.py PASSED (0 broken links)
 =============================================================================
@@ -338,7 +341,7 @@ ObsidianChain is engineered for rapid deployment on air-gapped infrastructure:
 
 - **Containerization:** Multi-stage Docker build producing a minimal, self-contained Linux container with non-root security execution.
 - **Cross-Platform:** Native support for **Linux AMD64** and **ARM64** (Apple Silicon, AWS Graviton).
-- **Lightweight Runtime Footprint:** Distribution package [`deploy-data/`](deploy-data/) is only **~9.7 MB**, containing model weights, registry manifests, calibration parameters, and the offline DB-IP Lite database.
+- **Lightweight Runtime Footprint:** Distribution package [`deploy-data/`](deploy-data/) is only **~9.7 MB**, containing model weights, registry manifests, calibration parameters, and the offline DB-IP Country Lite table (country resolution only).
 - **Offline / Air-Gapped Operation:** Zero external network calls; all dependencies, fonts, and assets are local.
 
 *Complete deployment guide:* [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
@@ -352,7 +355,9 @@ In the interest of scientific integrity and operational transparency:
 1. **Circumstantial Network Context:** P2P gossip observations capture propagation timing across public nodes. They do **not** prove private key ownership, physical sender location, or device identity.
 2. **Concept Drift & Regime Shifts:** Supervised classifiers degrade when adversaries invent new obfuscation protocols (e.g., cross-chain bridges, taproot scripts). Human triage remains essential.
 3. **Air-Gap Data Latency:** Operating without external network access prevents real-time mempool scraping and live sanction list synchronization. Datasets must be ingested via secure physical media.
-4. **Synthetic Network Fixture Realism:** While the synthetic P2P benchmark accurately models log-normal propagation delays, real-world networks exhibit complex adversarial dynamics (eclipse attacks, sybil nodes) that cannot be fully captured synthetically.
+4. **The Network Layer Is Synthetic:** Elliptic++ has no network layer, so every P2P observation in this repository comes from a synthetic fixture (log-normal propagation delays, RFC 5737 documentation IPs, RFC 6996 private-use ASNs). The correlation statistics shown in the console and walkthrough, including $p = 1.1 \times 10^{-19}$, were computed on data constructed to contain the pattern being tested. They show the mechanism works end to end. They are not evidence that it holds on real Bitcoin traffic, where Tor/I2P relaying, Bitcoin Core's randomised transaction-announcement delays, and asymmetric peering all weaken first-seen correlation. There is no packet-level (pcap / Bitcoin wire-protocol) ingestion.
+5. **Per-Window Performance Collapse:** The model's holdout precision is strong when pooled but collapses in three of eight timesteps (§7). Supervised performance on Elliptic++ (≈2016–17 activity) is also not evidence of performance on present-day transaction structures (SegWit, Taproot, Lightning channel activity).
+6. **Clustering on Real Data:** The network-evidence veto that can block a co-spend merge (cannot-link) is implemented and demonstrated on fixtures, but on Elliptic++ it never fires (0 of 253,429 proposed merges were separated), because there is no real network evidence to act on.
 
 ---
 
@@ -386,7 +391,7 @@ All project documentation is indexed in [`docs/README.md`](docs/README.md):
 | **Production Risk Model** | **FROZEN** | Registered in `data/models/ps_native/registry.json` |
 | **Walkthrough Demonstration** | **AVAILABLE** | [`docs/demo/obsidianchain_walkthrough.mp4`](docs/demo/obsidianchain_walkthrough.mp4) (5:01) |
 | **Technical Documentation** | **CURRENT** | 13 synchronized documents in [`docs/`](docs/) |
-| **Automated Test Suite** | **PASSING** | 2,148 tests passed (0 failures) |
+| **Automated Test Suite** | **PASSING** | CI selection: 1,677 passed, 128 skipped, 0 failed; frontend 114/114 (§9) |
 | **Deployment Footprint** | **CONTAINERIZED** | Multi-stage Docker (AMD64 / ARM64, Air-Gapped) |
 
 ---

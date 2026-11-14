@@ -59,7 +59,7 @@ Comprehensive visual walkthroughs, high-resolution console captures, and present
   - [`graph.png`](screenshots/graph.png): Interactive transaction graph visualization
   - [`path.png`](screenshots/path.png): Money-flow path traversal between entities
   - [`network.png`](screenshots/network.png): P2P network telemetry intelligence and propagation timing
-  - [`correlation.png`](screenshots/correlation.png): Multimodal blockchain <-> network correlation panel ($p = 1.1 \times 10^{-19}$)
+  - [`correlation.png`](screenshots/correlation.png): Multimodal blockchain <-> network correlation panel (synthetic demo network)
   - [`models-full.png`](screenshots/models-full.png): Model registry, champion status, and gate reports
   - [`review.png`](screenshots/review.png): Two-person sign-off and reviewer oversight workflow
   - [`audit.png`](screenshots/audit.png): Append-only immutable audit ledger with Merkle digest

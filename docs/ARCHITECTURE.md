@@ -30,7 +30,7 @@ flowchart TD
         direction TB
         S3 --> S4["Stage 4: Blockchain Ledger Analysis<br/>(Produces: BlockchainGraph)"]
         S3 --> S5["Stage 5: P2P Network Telemetry Analysis<br/>(Produces: NetworkTelemetry)"]
-        S4 & S5 --> S6["Stage 6: Cross-Layer Correlation Engine<br/>(Produces: CorrelationResult, p = 1.1e-19)"]
+        S4 & S5 --> S6["Stage 6: Cross-Layer Correlation Engine<br/>(Produces: CorrelationResult)"]
     end
 
     subgraph P3 ["Phase 3: Graph Topology & Entity Resolution"]
