@@ -39,7 +39,7 @@ ObsidianChain is an offline, air-gapped forensic intelligence workbench built fo
 
 ---
 
-## 3. What We Built
+## 3. What We Built.
 
 ObsidianChain provides an integrated institutional workbench engineered for end-to-end casework:
 
